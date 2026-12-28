@@ -5,6 +5,7 @@ namespace Smartling\WP\Table;
 use Smartling\Helpers\HtmlTagGeneratorHelper;
 use Smartling\Helpers\MetaFieldProcessor\CustomFieldFilterHandler;
 use Smartling\Tuner\FilterManager;
+use Smartling\WP\Controller\AdminPage;
 
 class LocalizationRulesTableWidget extends \WP_List_Table
 {
@@ -73,11 +74,12 @@ class LocalizationRulesTableWidget extends \WP_List_Table
                 __('Delete'),
                 [
                     'href' => vsprintf(
-                        '?page=%s&action=%s&type=filter&id=%s',
+                        '?page=%s&action=%s&type=filter&id=%s&_wpnonce=%s',
                         [
-                            'smartling_customization_tuning',
+                            AdminPage::SLUG,
                             'delete',
                             $item['id'],
+                            wp_create_nonce(AdminPage::ACTION_DELETE_RULE),
                         ]
                     ),
                 ]

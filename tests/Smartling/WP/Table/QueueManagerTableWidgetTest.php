@@ -33,6 +33,13 @@ namespace {
         }
     }
 
+    if (!function_exists('wp_create_nonce')) {
+        function wp_create_nonce($action = -1)
+        {
+            return 'test-nonce';
+        }
+    }
+
     if (!function_exists('admin_url')) {
         function admin_url($path = '')
         {
@@ -170,6 +177,18 @@ namespace Smartling\Tests\Smartling\WP\Table {
             $downloadRow = $widget->items[3];
             $this->assertStringContainsString('Running', $downloadRow['run_cron']);
             $this->assertStringNotContainsString('API error', $downloadRow['run_cron']);
+        }
+
+        public function testActionLinksHaveNonce(): void
+        {
+            $widget = $this->buildWidget($this->createMock(ApiWrapperInterface::class), downloadQueueCount: 3);
+
+            $widget->prepare_items();
+
+            foreach ([$widget->items[0], $widget->items[3]] as $row) {
+                $this->assertStringContainsString('_wpnonce=', $row['run_cron']);
+                $this->assertStringContainsString('_wpnonce=', $row['queue_purge']);
+            }
         }
 
         public function testUploadRowDoesNotProbeDistributedLock(): void

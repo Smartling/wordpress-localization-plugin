@@ -44,6 +44,7 @@
 
     <form id="<?= FilterForm::SLUG?>"
           action="<?= admin_url('admin-post.php')?>" method="POST">
+        <?php wp_nonce_field(FilterForm::ACTION_SAVE)?>
         <?= HtmlTagGeneratorHelper::tag('input', '', [
             'type'  => 'hidden',
             'name'  => 'action',

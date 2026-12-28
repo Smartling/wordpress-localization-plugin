@@ -36,6 +36,7 @@ use Smartling\WP\Controller\MediaRuleForm;
     ?>
 
     <form id="<?= MediaRuleForm::SLUG?>" action="<?= admin_url('admin-post.php')?>" method="POST">
+        <?php wp_nonce_field(MediaRuleForm::ACTION_SAVE)?>
         <?= HtmlTagGeneratorHelper::tag('input', '', [
             'type' => 'hidden',
             'name' => 'action',

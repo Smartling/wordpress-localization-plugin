@@ -49,12 +49,12 @@ $data = $this->viewData;
     <h2><?= __('Log file') . ' (' . __('Connector plugin version:') . ' ' . Bootstrap::getCurrentVersion() . ')' ?></h2>
     <ul>
         <li>
-            <a class="button action" href="<?= get_site_url(); ?>/wp-admin/admin-post.php?action=smartling_download_log_file">
+            <a class="button action" href="<?= wp_nonce_url(get_site_url() . '/wp-admin/admin-post.php?action=' . ConfigurationProfilesController::ACTION_DOWNLOAD_LOG, ConfigurationProfilesController::ACTION_DOWNLOAD_LOG) ?>">
                 <?= vsprintf(__('Download current log file ( <strong>%s</strong> ).'),[Bootstrap::getCurrentLogFileSize()]); ?>
             </a>
         </li>
         <li>
-            <a href="<?= get_site_url(); ?>/wp-admin/admin-post.php?action=smartling_zerolength_log_file"><?= __('DELETE current log file.'); ?></a>
+            <a href="<?= wp_nonce_url(get_site_url() . '/wp-admin/admin-post.php?action=' . ConfigurationProfilesController::ACTION_CLEAN_LOG, ConfigurationProfilesController::ACTION_CLEAN_LOG) ?>"><?= __('DELETE current log file.'); ?></a>
         </li>
 
         <div class="update-nag">

@@ -23,6 +23,7 @@ namespace Smartling\Tests\WP\Controller {
     use PHPUnit\Framework\TestCase;
     use Smartling\ApiWrapperInterface;
     use Smartling\DbAl\LocalizationPluginProxyInterface;
+    use Smartling\Helpers\AdminPostSecurityChecker;
     use Smartling\Helpers\Cache;
     use Smartling\Helpers\PluginInfo;
     use Smartling\Helpers\SiteHelper;
@@ -47,8 +48,11 @@ namespace Smartling\Tests\WP\Controller {
             $_REQUEST = $this->storedRequest;
         }
 
-        private function createController(SettingsManager $settingsManager, SiteHelper $siteHelper): ConfigurationProfileFormController
+        private function createController(SettingsManager $settingsManager, SiteHelper $siteHelper, bool $authorized = true): ConfigurationProfileFormController
         {
+            $securityChecker = $this->createMock(AdminPostSecurityChecker::class);
+            $securityChecker->method('enforce')->willReturn($authorized);
+
             return new ConfigurationProfileFormController(
                 $this->createMock(ApiWrapperInterface::class),
                 $this->createMock(LocalizationPluginProxyInterface::class),
@@ -57,7 +61,18 @@ namespace Smartling\Tests\WP\Controller {
                 $siteHelper,
                 $this->createMock(SubmissionManager::class),
                 $this->createMock(Cache::class),
+                $securityChecker,
             );
+        }
+
+        public function testSaveDoesNothingWhenUnauthorized(): void
+        {
+            $settingsManager = $this->createMock(SettingsManager::class);
+            $settingsManager->expects($this->never())->method('createProfile');
+            $settingsManager->expects($this->never())->method('storeEntity');
+            $_REQUEST['smartling_settings'] = ['projectId' => 'attacker'];
+
+            $this->createController($settingsManager, $this->createMock(SiteHelper::class), false)->save();
         }
 
         public function testSaveRemovesTargetLocaleMatchingNewSourceLocale(): void

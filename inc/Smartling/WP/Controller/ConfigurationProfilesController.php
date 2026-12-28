@@ -7,11 +7,16 @@ use Smartling\Bootstrap;
 use Smartling\DbAl\LocalizationPluginProxyInterface;
 use Smartling\DbAl\UploadQueueManager;
 use Smartling\Helpers\AdminNoticesHelper;
+use Smartling\Helpers\AdminPostSecurityChecker;
 use Smartling\Helpers\Cache;
 use Smartling\Helpers\PluginInfo;
 use Smartling\Helpers\SiteHelper;
 use Smartling\Helpers\SmartlingUserCapabilities;
+use Smartling\Jobs\DownloadTranslationJob;
 use Smartling\Jobs\JobAbstract;
+use Smartling\Jobs\LastModifiedCheckJob;
+use Smartling\Jobs\SubmissionCollectorJob;
+use Smartling\Jobs\UploadJob;
 use Smartling\Queue\QueueInterface;
 use Smartling\Services\GlobalSettingsManager;
 use Smartling\Settings\SettingsManager;
@@ -26,6 +31,23 @@ class ConfigurationProfilesController extends WPAbstract implements WPHookInterf
     public const ACTION_QUEUE_PURGE = 'queue_purge';
     public const ACTION_QUEUE_FORCE = 'queue_force';
 
+    public const ACTION_CNQ = 'cnq';
+    public const ACTION_CLEAN_LOG = 'smartling_zerolength_log_file';
+    public const ACTION_DOWNLOAD_LOG = 'smartling_download_log_file';
+
+    private const FORCEABLE_JOBS = [
+        DownloadTranslationJob::JOB_HOOK_NAME,
+        LastModifiedCheckJob::JOB_HOOK_NAME,
+        SubmissionCollectorJob::JOB_HOOK_NAME,
+        UploadJob::JOB_HOOK_NAME,
+    ];
+    private const PURGEABLE_QUEUES = [
+        QueueInterface::QUEUE_NAME_DOWNLOAD_QUEUE,
+        QueueInterface::QUEUE_NAME_LAST_MODIFIED_CHECK_AND_FAIL_QUEUE,
+        QueueInterface::QUEUE_NAME_LAST_MODIFIED_CHECK_QUEUE,
+        QueueInterface::UPLOAD_QUEUE,
+    ];
+
     public const MENU_SLUG = 'smartling_configuration_profile_list';
 
     public function __construct(
@@ -38,6 +60,7 @@ class ConfigurationProfilesController extends WPAbstract implements WPHookInterf
         Cache $cache,
         private QueueInterface $queue,
         private UploadQueueManager $uploadQueueManager,
+        private AdminPostSecurityChecker $securityChecker,
     ) {
         parent::__construct($api, $connector, $pluginInfo, $settingsManager, $siteHelper, $manager, $cache);
     }
@@ -79,14 +102,17 @@ class ConfigurationProfilesController extends WPAbstract implements WPHookInterf
         add_action('admin_enqueue_scripts', [$this, 'wp_enqueue']);
         add_action('admin_menu', [$this, 'menu']);
         add_action('network_admin_menu', [$this, 'menu']);
-        add_action('admin_post_smartling_configuration_profile_list', [$this, 'listProfiles']);
-        add_action('admin_post_smartling_download_log_file', [$this, 'downloadLog']);
-        add_action('admin_post_smartling_zerolength_log_file', [$this, 'cleanLog']);
-        add_action('admin_post_cnq', [$this, 'processCnqAction']);
+        add_action('admin_post_' . self::ACTION_DOWNLOAD_LOG, [$this, 'downloadLog']);
+        add_action('admin_post_' . self::ACTION_CLEAN_LOG, [$this, 'cleanLog']);
+        add_action('admin_post_' . self::ACTION_CNQ, [$this, 'processCnqAction']);
     }
 
     public function processCnqAction(): void
     {
+        if (!$this->securityChecker->enforce(self::ACTION_CNQ, SmartlingUserCapabilities::SMARTLING_CAPABILITY_PROFILE_CAP)) {
+            return;
+        }
+
         wp_send_json($this->processCnq());
     }
 
@@ -122,6 +148,21 @@ class ConfigurationProfilesController extends WPAbstract implements WPHookInterf
                 'message' => 'Bad Request',
             ];
             $response['errors']['argument'] = ['Cannot be empty.'];
+            $response['messages'][] = 'Invalid argument.';
+            return $response;
+        }
+
+        $allowedArguments = match ($action) {
+            self::ACTION_QUEUE_PURGE => self::PURGEABLE_QUEUES,
+            self::ACTION_QUEUE_FORCE => self::FORCEABLE_JOBS,
+            default => null,
+        };
+        if ($allowedArguments !== null && !in_array($argument, $allowedArguments, true)) {
+            $response['status'] = [
+                'code' => 400,
+                'message' => 'Bad Request',
+            ];
+            $response['errors']['argument'] = ['Invalid argument.'];
             $response['messages'][] = 'Invalid argument.';
             return $response;
         }
@@ -228,6 +269,10 @@ class ConfigurationProfilesController extends WPAbstract implements WPHookInterf
 
     public function cleanLog()
     {
+        if (!$this->securityChecker->enforce(self::ACTION_CLEAN_LOG, SmartlingUserCapabilities::SMARTLING_CAPABILITY_PROFILE_CAP)) {
+            return;
+        }
+
         $fullFilename = Bootstrap::getLogFileName();
 
         if (file_exists($fullFilename) && is_writable($fullFilename)) {
@@ -239,6 +284,10 @@ class ConfigurationProfilesController extends WPAbstract implements WPHookInterf
 
     public function downloadLog()
     {
+        if (!$this->securityChecker->enforce(self::ACTION_DOWNLOAD_LOG, SmartlingUserCapabilities::SMARTLING_CAPABILITY_PROFILE_CAP)) {
+            return;
+        }
+
         $this->signLogFile();
         $fullFilename = Bootstrap::getLogFileName();
 

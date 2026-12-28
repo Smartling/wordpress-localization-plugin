@@ -6,6 +6,8 @@ use Smartling\Base\SmartlingCore;
 use Smartling\DbAl\WordpressContentEntities\EntityWithMetadata;
 use Smartling\DbAl\WordpressContentEntities\PostEntityStd;
 use Smartling\DbAl\WordpressContentEntities\TaxonomyEntityStd;
+use Smartling\Exception\EntityNotFoundException;
+use Smartling\Helpers\ContentAccessChecker;
 use Smartling\Helpers\ContentHelper;
 use Smartling\Helpers\FileUriHelper;
 use Smartling\Helpers\WordpressFunctionProxyHelper;
@@ -18,6 +20,7 @@ use Smartling\Submissions\SubmissionSimple;
 class ContentProvider {
     private bool $knownTypesAdded = false;
     public function __construct(
+        private ContentAccessChecker $contentAccessChecker,
         private ContentHelper $contentHelper,
         private ContentEntitiesIOFactory $contentEntitiesIOFactory,
         private FileUriHelper $fileUriHelper,
@@ -29,7 +32,12 @@ class ContentProvider {
 
     public function getAsset(Content $content): array
     {
-        return $this->mapAssetDetails($this->wordpressProxy->get_post($content->getId()));
+        $post = $this->wordpressProxy->get_post($content->getId());
+        if (!$post instanceof \WP_Post || $post->post_type !== $content->getType()) {
+            throw new EntityNotFoundException("Asset {$content->getType()}-{$content->getId()} not found");
+        }
+
+        return $this->mapAssetDetails($post);
     }
 
     public function getAssets(
@@ -46,18 +54,19 @@ class ContentProvider {
             'order' => $sortBy,
         ];
 
-        if ($assetType() !== null) {
+        if ($assetType !== null) {
+            if (!$this->wordpressProxy->post_type_exists($assetType)) {
+                throw new \InvalidArgumentException('Unknown assetType');
+            }
             $arguments['post_type'] = $assetType;
         }
         if ($searchTerm !== null) {
             $arguments['s'] = $searchTerm;
         }
 
-        $posts = $this->wordpressProxy->get_posts($arguments);
-
         return array_map(function (\WP_Post $post) {
             return $this->mapAssetDetails($post);
-        }, $posts);
+        }, $this->getAccessiblePosts($arguments));
     }
 
     public function getContent(Content $assetUid): string
@@ -90,34 +99,52 @@ class ContentProvider {
         bool $essential = false,
         int $childDepth = 0,
         int $relatedDepth = 0,
-        int $found = 0,
-    ) {
-        $arguments = [
-            'numberposts' => $limit,
-            'parent_id' => $assetUid->getId(),
-        ];
-        $children = null;
-        while ($childDepth > 0) {
-            $posts = $this->wordpressProxy->get_posts($arguments);
-            $children = array_map(static function(\WP_Post $post) {
-                return [
-                    'assetUid' => $post->post_type . '-' . $post->ID,
-                    'title' => $post->post_title,
-                    'contentType' => null,
-                    'isLocalizable' => true,
-                    'hasChildren' => false,
-                    'isFolder' => false,
-                ];
-            }, $posts);
-            if ($found + count($children) >= $limit) {
-                return $children;
-            }
-            foreach ($posts as $post) {
-                $children = array_merge($children, $this->getRelatedAssets(new Content($post->ID, $post->post_type), $limit, $essential, $childDepth - 1, $relatedDepth, $found + count($children)));
-            }
+    ): array {
+        if ($childDepth < 1 || $limit < 1 || !$this->wordpressProxy->post_type_exists($assetUid->getType())) {
+            return [];
         }
 
-        return $children ?? [];
+        $posts = $this->getAccessiblePosts([
+            'numberposts' => $limit,
+            'post_parent' => $assetUid->getId(),
+            'post_type' => $assetUid->getType(),
+        ]);
+        $children = array_map(static function (\WP_Post $post) {
+            return [
+                'assetUid' => $post->post_type . '-' . $post->ID,
+                'title' => $post->post_title,
+                'contentType' => null,
+                'isLocalizable' => true,
+                'hasChildren' => false,
+                'isFolder' => false,
+            ];
+        }, $posts);
+        foreach ($posts as $post) {
+            $remaining = $limit - count($children);
+            if ($remaining < 1) {
+                break;
+            }
+            $children = array_merge($children, $this->getRelatedAssets(
+                new Content($post->ID, $post->post_type),
+                $remaining,
+                $essential,
+                $childDepth - 1,
+                $relatedDepth,
+            ));
+        }
+
+        return $children;
+    }
+
+    /**
+     * @return \WP_Post[]
+     */
+    private function getAccessiblePosts(array $arguments): array
+    {
+        return array_values(array_filter(
+            $this->wordpressProxy->get_posts($arguments),
+            fn(\WP_Post $post) => $this->contentAccessChecker->canAccess(new Content($post->ID, $post->post_type)),
+        ));
     }
 
     public function mapAssetDetails(\WP_Post $post): array

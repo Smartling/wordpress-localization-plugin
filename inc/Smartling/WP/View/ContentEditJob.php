@@ -333,7 +333,10 @@ if ($post instanceof WP_Post) {
                         dueDate = moment(dueDate).format("YYYY-MM-DD HH:mm");
                     }
 
-                    return "<option value=\"" + id + "\" description=\"" + description + "\" dueDate=\"" + dueDate + "\" targetLocaleIds=\"" + locales + "\">" + name + "</option>";
+                    return $("<option>")
+                        .val(id)
+                        .attr({description: description, dueDate: dueDate, targetLocaleIds: locales})
+                        .text(name);
                 },
                 renderJobListInDropDown: function (data) {
                     $("#jobSelect").html("");
@@ -437,25 +440,27 @@ if ($post instanceof WP_Post) {
                 }
 
                 if (allRelations.length > 0) {
-                    let html = '<div class="relations-list">';
+                    const list = $('<div class="relations-list">');
                     allRelations.forEach(relation => {
-                        const checkboxId = `relation-${relation.contentType}-${relation.id}`;
-                        const isChecked = relation.status !== '<?= SubmissionEntity::SUBMISSION_STATUS_COMPLETED ?>' ? 'checked' : '';
-                        const titleLink = relation.url ? `<a href="${relation.url}">${relation.title || 'Untitled'}</a>` : (relation.title || 'Untitled');
-                        const thumbnail = relation.contentType === 'attachment' && relation.thumbnailUrl ?
-                            ` <img src="${relation.thumbnailUrl}" alt="Preview" style="width:30px;height:30px;object-fit:cover;vertical-align:middle;margin-left:5px;">` : '';
-                        html += `<div class="relation-item">
-                            <label>
-                                <input type="checkbox" id="${checkboxId}" class="relation-checkbox"
-                                       data-content-type="${relation.contentType}"
-                                       data-id="${relation.id}"
-                                       data-status="${relation.status}" ${isChecked}>
-                                ${relation.contentType} #${relation.id} (${relation.status}) - ${titleLink}${thumbnail}
-                            </label>
-                        </div>`;
+                        const title = relation.title || 'Untitled';
+                        const label = $('<label>').append(
+                            $('<input type="checkbox" class="relation-checkbox">')
+                                .attr({
+                                    id: `relation-${relation.contentType}-${relation.id}`,
+                                    'data-content-type': relation.contentType,
+                                    'data-id': relation.id,
+                                    'data-status': relation.status,
+                                })
+                                .prop('checked', relation.status !== '<?= SubmissionEntity::SUBMISSION_STATUS_COMPLETED ?>'),
+                            document.createTextNode(` ${relation.contentType} #${relation.id} (${relation.status}) - `),
+                            relation.url ? $('<a>').attr('href', relation.url).text(title) : document.createTextNode(title),
+                        );
+                        if (relation.contentType === 'attachment' && relation.thumbnailUrl) {
+                            label.append(' ', $('<img alt="Preview" style="width:30px;height:30px;object-fit:cover;vertical-align:middle;margin-left:5px;">').attr('src', relation.thumbnailUrl));
+                        }
+                        list.append($('<div class="relation-item">').append(label));
                     });
-                    html += '</div>';
-                    relatedContent.html(html);
+                    relatedContent.append(list);
                 }
             };
 
@@ -609,7 +614,7 @@ if ($post instanceof WP_Post) {
                     source: currentContent,
                     job: {
                         id: $("#jobSelect").val(),
-                        name: $("option[value=" + jobSelectEl.val() + "]").html(),
+                        name: $("option[value=" + jobSelectEl.val() + "]").text(),
                         relations: [],
                         description: $("textarea[name=\"description-sm\"]").val(),
                         dueDate: $("input[name=\"dueDate\"]").val(),
@@ -691,7 +696,7 @@ if ($post instanceof WP_Post) {
                             }
                         } else {
                             if (style === '<?= BaseAjaxServiceAbstract::RESPONSE_FAILED ?>') {
-                                $('#error-messages').html(message).show();
+                                $('#error-messages').text(message).show();
                             }
                         }
                     };
@@ -751,8 +756,7 @@ if ($post instanceof WP_Post) {
                             messages.push(data[i]);
                         }
                     }
-                    var text = "<span>" + messages.join("</span><span>") + "</span>";
-                    $("#error-messages").html(text);
+                    $("#error-messages").empty().append(messages.map(message => $("<span>").text(message)));
                     unlockUploadWidgetButton(btn);
                 });
             });
@@ -762,7 +766,7 @@ if ($post instanceof WP_Post) {
                 Helper.ui.jobForm.clear();
                 var optionEl = $("option[value=" + jobSelectEl.val() + "]");
                 $("#dueDate").val(optionEl.attr("dueDate"));
-                $("#name-sm").val(optionEl.html());
+                $("#name-sm").val(optionEl.text());
                 $("#description-sm").val(optionEl.attr("description"));
                 Helper.ui.localeCheckboxes.clear();
                 Helper.ui.localeCheckboxes.set(optionEl.attr("targetlocaleids"));

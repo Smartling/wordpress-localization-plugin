@@ -7,6 +7,7 @@ use Smartling\Helpers\GutenbergReplacementRule;
 use Smartling\Helpers\HtmlTagGeneratorHelper;
 use Smartling\Replacers\ReplacerFactory;
 use Smartling\Tuner\MediaAttachmentRulesManager;
+use Smartling\WP\Controller\AdminPage;
 
 class MediaAttachmentTableWidget extends \WP_List_Table
 {
@@ -51,7 +52,12 @@ class MediaAttachmentTableWidget extends \WP_List_Table
                 'a',
                 __('Delete'),
                 [
-                    'href' => "?page=smartling_customization_tuning&action=delete&type=media&id=$id"
+                    'href' => sprintf(
+                        '?page=%s&action=delete&type=media&id=%s&_wpnonce=%s',
+                        AdminPage::SLUG,
+                        $id,
+                        wp_create_nonce(AdminPage::ACTION_DELETE_RULE),
+                    ),
                 ]
             ),
         ];
