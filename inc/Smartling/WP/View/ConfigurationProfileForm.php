@@ -272,7 +272,7 @@ if (0 === $profileId) {
             'value' => $profile->getId(),
         ]) ?>
 
-        <?php wp_nonce_field('smartling_connector_settings', 'smartling_connector_nonce'); ?>
+        <?php wp_nonce_field(ConfigurationProfileFormController::NONCE_ACTION, ConfigurationProfileFormController::NONCE_FIELD); ?>
         <?php wp_referer_field(); ?>
 
         <h3><?= __('Account Info', $domain) ?></h3>

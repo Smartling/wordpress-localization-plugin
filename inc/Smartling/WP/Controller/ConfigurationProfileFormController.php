@@ -2,14 +2,22 @@
 
 namespace Smartling\WP\Controller;
 
+use Smartling\ApiWrapperInterface;
 use Smartling\Bootstrap;
+use Smartling\DbAl\LocalizationPluginProxyInterface;
 use Smartling\Exception\BlogNotFoundException;
+use Smartling\Helpers\AdminPostSecurityChecker;
 use Smartling\Helpers\ArrayHelper;
+use Smartling\Helpers\Cache;
 use Smartling\Helpers\HtmlTagGeneratorHelper;
+use Smartling\Helpers\PluginInfo;
+use Smartling\Helpers\SiteHelper;
 use Smartling\Helpers\SmartlingUserCapabilities;
 use Smartling\Helpers\StringHelper;
 use Smartling\Settings\Locale;
+use Smartling\Settings\SettingsManager;
 use Smartling\Settings\TargetLocale;
+use Smartling\Submissions\SubmissionManager;
 use Smartling\WP\WPAbstract;
 use Smartling\WP\WPHookInterface;
 
@@ -17,6 +25,21 @@ class ConfigurationProfileFormController extends WPAbstract implements WPHookInt
 {
     public const FILTER_FIELD_NAME_REGEXP = 'filter_field_name_regexp';
     public const ERROR_TARGET_LOCALES = 'tl';
+    public const NONCE_ACTION = 'smartling_connector_settings';
+    public const NONCE_FIELD = 'smartling_connector_nonce';
+
+    public function __construct(
+        ApiWrapperInterface $api,
+        LocalizationPluginProxyInterface $connector,
+        PluginInfo $pluginInfo,
+        SettingsManager $settingsManager,
+        SiteHelper $siteHelper,
+        SubmissionManager $manager,
+        Cache $cache,
+        private AdminPostSecurityChecker $securityChecker,
+    ) {
+        parent::__construct($api, $connector, $pluginInfo, $settingsManager, $siteHelper, $manager, $cache);
+    }
 
     public function wp_enqueue(): void
     {
@@ -127,6 +150,14 @@ class ConfigurationProfileFormController extends WPAbstract implements WPHookInt
 
     public function save(): void
     {
+        if (!$this->securityChecker->enforce(
+            self::NONCE_ACTION,
+            SmartlingUserCapabilities::SMARTLING_CAPABILITY_PROFILE_CAP,
+            self::NONCE_FIELD,
+        )) {
+            return;
+        }
+
         $settings = &$_REQUEST['smartling_settings'];
 
         $profileId = (int)($settings['id'] ? : 0);

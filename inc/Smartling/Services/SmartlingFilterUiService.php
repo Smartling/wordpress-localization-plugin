@@ -2,6 +2,7 @@
 
 namespace Smartling\Services;
 
+use Smartling\Helpers\AdminPostSecurityChecker;
 use Smartling\Helpers\PluginInfo;
 use Smartling\Helpers\WordpressFunctionProxyHelper;
 use Smartling\Replacers\ReplacerFactory;
@@ -24,6 +25,7 @@ class SmartlingFilterUiService implements WPHookInterface
         private JsonFieldRulesManager $jsonFieldRulesManager,
         private PluginInfo $pluginInfo,
         private WordpressFunctionProxyHelper $wpProxy,
+        private AdminPostSecurityChecker $securityChecker,
     ) {
     }
 
@@ -35,10 +37,10 @@ class SmartlingFilterUiService implements WPHookInterface
 
             // Enabling page and forms
             add_action('smartling_register_service', function () {
-                (new AdminPage($this->mediaAttachmentRulesManager, $this->replacerFactory))->register();
-                (new ShortcodeForm())->register();
-                (new FilterForm())->register();
-                (new MediaRuleForm($this->mediaAttachmentRulesManager, $this->replacerFactory))->register();
+                (new AdminPage($this->mediaAttachmentRulesManager, $this->replacerFactory, $this->securityChecker))->register();
+                (new ShortcodeForm($this->securityChecker))->register();
+                (new FilterForm($this->securityChecker))->register();
+                (new MediaRuleForm($this->mediaAttachmentRulesManager, $this->replacerFactory, $this->securityChecker))->register();
                 (new VisualConfiguratorPage(
                     $this->jsonFieldRulesManager,
                     $this->replacerFactory,

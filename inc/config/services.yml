@@ -400,6 +400,17 @@ services:
     arguments:
       - "@wp.proxy"
 
+  helper.admin-post-security:
+    class: Smartling\Helpers\AdminPostSecurityChecker
+    arguments:
+      - "@helper.nonce-verifier"
+      - "@wp.proxy"
+
+  helper.content-access:
+    class: Smartling\Helpers\ContentAccessChecker
+    arguments:
+      - "@wp.proxy"
+
   helper.ajax-security:
     class: Smartling\Helpers\AjaxSecurityChecker
     arguments:
@@ -422,6 +433,7 @@ services:
       - "@site.cache"
       - "@queue.db"
       - "@manager.upload.queue"
+      - "@helper.admin-post-security"
 
   wp.settings.edit:
     class: Smartling\WP\Controller\ConfigurationProfileFormController
@@ -433,6 +445,7 @@ services:
       - "@site.helper"
       - "@manager.submission"
       - "@site.cache"
+      - "@helper.admin-post-security"
 
   wp.submissions:
     class: Smartling\WP\Controller\SubmissionsPageController
@@ -603,6 +616,7 @@ services:
       - "@json.field.rules.manager"
       - "@plugin.info"
       - "@wp.proxy"
+      - "@helper.admin-post-security"
 
   helper.target-id-filter:
     class: Smartling\Helpers\TargetIdFilter

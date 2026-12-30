@@ -31,7 +31,6 @@ class DuplicateSubmissionsCleaner extends ControllerAbstract implements WPHookIn
         if (count($duplicates) > 0) {
             add_action('admin_menu', [$this, 'menu']);
             add_action('network_admin_menu', [$this, 'menu']);
-            add_action('admin_post_' . self::SLUG, [$this, 'pageHandler']);
         }
     }
 

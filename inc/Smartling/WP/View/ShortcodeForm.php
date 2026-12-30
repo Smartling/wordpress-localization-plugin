@@ -41,6 +41,7 @@
 
     <form id="admin_post_<?= ShortcodeForm::SLUG?>>"
           action="<?= admin_url('admin-post.php')?>" method="POST">
+        <?php wp_nonce_field(ShortcodeForm::ACTION_SAVE)?>
         <?= HtmlTagGeneratorHelper::tag('input', '', [
             'type'  => 'hidden',
             'name'  => 'action',

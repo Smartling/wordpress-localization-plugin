@@ -15,6 +15,7 @@ use Smartling\Models\UploadQueueEntity;
 use Smartling\Queue\Queue;
 use Smartling\Settings\ConfigurationProfileEntity;
 use Smartling\Submissions\SubmissionEntity;
+use Smartling\WP\Controller\ConfigurationProfilesController;
 use Smartling\WP\WPInstallableInterface;
 
 class DB implements SmartlingToCMSDatabaseAccessWrapperInterface, WPInstallableInterface
@@ -142,7 +143,10 @@ Please download the log file (click <strong><a href="%s">here</a></strong>) and 
                         $migration->getVersion(),
                         $this->wpdb->last_error,
                         $query,
-                        get_admin_url(path: 'admin-post.php?action=smartling_download_log_file'),
+                        wp_nonce_url(
+                            get_admin_url(path: 'admin-post.php?action=' . ConfigurationProfilesController::ACTION_DOWNLOAD_LOG),
+                            ConfigurationProfilesController::ACTION_DOWNLOAD_LOG,
+                        ),
                         str_replace(' ', '%20', "Wordpress Connector. Error applying migration {$migration->getVersion()}"),
                     );
 

@@ -49,10 +49,11 @@ class ShortcodeTableClass extends \WP_List_Table
                 __('Delete'),
                 [
                     'href' => sprintf(
-                        '?page=%s&action=%s&type=shortcode&id=%s',
+                        '?page=%s&action=%s&type=shortcode&id=%s&_wpnonce=%s',
                         AdminPage::SLUG,
                         'delete',
                         $item['id'],
+                        wp_create_nonce(AdminPage::ACTION_DELETE_RULE),
                     ),
                 ]
             ),

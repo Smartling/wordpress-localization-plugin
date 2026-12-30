@@ -4,7 +4,7 @@ Tags: translation, localization, multilingual, internationalization, smartling
 Requires at least: 5.5
 Tested up to: 7.0
 Requires PHP: 8.0
-Stable tag: 5.8.4
+Stable tag: 5.8.5
 License: GPLv2 or later
 
 Translate content in WordPress quickly and seamlessly with Smartling, the industry-leading Translation Management System.
@@ -62,6 +62,12 @@ Additional information on the Smartling Connector for WordPress can be found [he
 3. Track translation status within WordPress from the Submissions Board. View overall progress of submitted translation requests as well as resend updated content.
 
 == Changelog ==
+= 5.8.5 =
+* Security: the connector REST API now requires a Smartling capability and edit access to the requested content. Integrations that call it with a non-administrator user need the `smartling_connector_widget_cap` capability
+* Security: saving profiles and tuning rules, managing queues and the log file now require a Smartling capability and are protected from cross-site request forgery
+* Security: job names, descriptions, error messages and related content titles are now escaped in the job widget
+* Fixed the REST API asset list failing when an asset type was specified, and the related assets request ignoring the requested depth
+
 = 5.8.4 =
 * Fixed uploads of content with many fields slowing down with every field on some multisites, which could make the host stop the upload before it finished
 * Fixed files being uploaded again and the submissions then marked as failed when the host stopped the upload process right after the file was uploaded

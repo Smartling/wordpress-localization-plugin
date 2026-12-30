@@ -91,11 +91,7 @@ class QueueManagerTableWidget extends SmartlingListTable implements WPHookInterf
                             'onCLick'  => sprintf(
                                 "if (window.confirm('This will cancel upload for %d submissions. Upload purge is generally meant for accidentally added content that is never intended for translation. Reverting cancelled submission status is possible from Translation Progress screen.')) {fetch('%s').then(document.location.reload())} return false;",
                                 $newSubmissionsCount,
-                                sprintf(
-                                    admin_url('admin-post.php') . '?action=cnq&_c_action=%s&argument=%s',
-                                    ConfigurationProfilesController::ACTION_QUEUE_PURGE,
-                                    QueueInterface::UPLOAD_QUEUE,
-                                ),
+                                $this->getActionUrl(ConfigurationProfilesController::ACTION_QUEUE_PURGE, QueueInterface::UPLOAD_QUEUE),
                             ),
                             'style' => 'font-weight: bold',
                         ]
@@ -221,12 +217,7 @@ class QueueManagerTableWidget extends SmartlingListTable implements WPHookInterf
                     'a',
                     __(self::MESSAGE_PROCESS),
                     [
-                        'href' => sprintf(
-                            '%s?action=cnq&_c_action=%s&argument=%s',
-                            admin_url('admin-post.php'),
-                            ConfigurationProfilesController::ACTION_QUEUE_FORCE,
-                            $jobName,
-                        ),
+                        'href' => $this->getActionUrl(ConfigurationProfilesController::ACTION_QUEUE_FORCE, $jobName),
                         'class' => 'ajaxcall',
                     ]
                 ),
@@ -245,10 +236,22 @@ class QueueManagerTableWidget extends SmartlingListTable implements WPHookInterf
                 'a',
                 __('Purge'),
                 [
-                    'href' => sprintf(admin_url('admin-post.php') . '?action=cnq&_c_action=%s&argument=%s', ConfigurationProfilesController::ACTION_QUEUE_PURGE, $queueName),
+                    'href' => $this->getActionUrl(ConfigurationProfilesController::ACTION_QUEUE_PURGE, $queueName),
                     'class' => 'ajaxcall',
                 ]
             );
+    }
+
+    private function getActionUrl(string $action, string $argument): string
+    {
+        return sprintf(
+            '%s?action=%s&_c_action=%s&argument=%s&_wpnonce=%s',
+            admin_url('admin-post.php'),
+            ConfigurationProfilesController::ACTION_CNQ,
+            $action,
+            $argument,
+            wp_create_nonce(ConfigurationProfilesController::ACTION_CNQ),
+        );
     }
 
     private function getRunningMessage(SmartlingApiException $e): string
@@ -288,14 +291,7 @@ class QueueManagerTableWidget extends SmartlingListTable implements WPHookInterf
             'a',
             __(self::MESSAGE_PROCESS),
             [
-                'href' => vsprintf(
-                    '%s?action=cnq&_c_action=%s&argument=%s',
-                    [
-                        admin_url('admin-post.php'),
-                        ConfigurationProfilesController::ACTION_QUEUE_FORCE,
-                        $jobName,
-                    ]
-                ),
+                'href' => $this->getActionUrl(ConfigurationProfilesController::ACTION_QUEUE_FORCE, $jobName),
                 'class' => 'ajaxcall',
             ]
         );

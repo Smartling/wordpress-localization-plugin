@@ -58,7 +58,7 @@ use Smartling\WP\Table\ShortcodeTableClass;
     <h3>Gutenberg block rules</h3>
     <form id="media-rules-table-list" method="get">
         <?= $mediaTable->renderNewButton()?>
-        <a class="button action" href="<?= admin_url('admin-post.php?action=' . AdminPage::ACTION_EXPORT_GUTENBERG_RULES)?>">
+        <a class="button action" href="<?= wp_nonce_url(admin_url('admin-post.php?action=' . AdminPage::ACTION_EXPORT_GUTENBERG_RULES), AdminPage::ACTION_EXPORT_GUTENBERG_RULES)?>">
             <?= __('Export rules')?>
         </a>
         <input type="hidden" name="page" value="<?= MediaRuleForm::SLUG?>"/>
@@ -67,6 +67,7 @@ use Smartling\WP\Table\ShortcodeTableClass;
 
     <h3>Import Gutenberg block rules</h3>
     <form id="import-media-rules" method="post" enctype="multipart/form-data" action="<?= admin_url('admin-post.php?action=' . AdminPage::ACTION_IMPORT_GUTENBERG_RULES)?>">
+        <?php wp_nonce_field(AdminPage::ACTION_IMPORT_GUTENBERG_RULES)?>
         <input type="file" name="file" id="importFileInput" accept=".txt"/>
         <input class="button" type="submit"/>
     </form>
