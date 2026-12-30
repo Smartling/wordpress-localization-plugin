@@ -100,9 +100,9 @@ class RestApi extends \WP_REST_Controller {
                         return new \WP_REST_Response($e->getMessage(), 400);
                     }
 
-                    $validationResult = rest_validate_value_from_schema($parsed, [
+                    $schema = [
                         'properties' => [
-                            'children' => [
+                            'child' => [
                                 'properties' => [
                                     'depth' => ['type' => 'integer', 'minimum' => 0, 'maximum' => self::RELATED_MAX_DEPTH],
                                     'include' => ['type' => 'boolean'],
@@ -118,8 +118,8 @@ class RestApi extends \WP_REST_Controller {
                                 'type' => 'object',
                             ],
                             'limit' => ['type' => 'integer', 'minimum' => 0, 'maximum' => 100],
-                            'nextPageToken' => ['type' => 'string'],
-                            'required' => [
+                            'nextPageToken' => ['type' => ['string', 'null']],
+                            'related' => [
                                 'properties' => [
                                     'depth' => ['type' => 'integer', 'minimum' => 0, 'maximum' => self::RELATED_MAX_DEPTH],
                                     'include' => ['type' => 'boolean'],
@@ -128,20 +128,22 @@ class RestApi extends \WP_REST_Controller {
                                 'type' => 'object',
                             ],
                         ],
-                        'required' => ['children', 'essential', 'limit'],
+                        'required' => ['child', 'essential', 'limit', 'related'],
                         'type' => 'object',
-                    ]);
+                    ];
+                    $validationResult = rest_validate_value_from_schema($parsed, $schema);
                     if ($validationResult !== true) {
                         $validationResult->add_data(['status' => 400]);
                         return $validationResult;
                     }
+                    $parsed = rest_sanitize_value_from_schema($parsed, $schema);
                     try {
                         return $this->getProvider()->getRelatedAssets(
                             $this->getAssetUid($request),
                             $parsed['limit'],
                             $parsed['essential']['include'],
-                            $parsed['children']['include'] ? $parsed['children']['depth'] : 0,
-                            ($parsed['required']['include'] ?? false) ? $parsed['required']['depth'] : 0,
+                            $parsed['child']['include'] ? $parsed['child']['depth'] : 0,
+                            $parsed['related']['include'] ? $parsed['related']['depth'] : 0,
                         );
                     } catch (\Throwable $e) {
                         return $this->errorResponse($e);
@@ -177,9 +179,17 @@ class RestApi extends \WP_REST_Controller {
         return $this->contentAccessChecker->canUseApi();
     }
 
-    public function canAccessAsset(\WP_REST_Request $request): bool
+    public function canAccessAsset(\WP_REST_Request $request): bool|\WP_Error
     {
-        return $this->canUseApi() && $this->contentAccessChecker->canAccess($this->getAssetUid($request));
+        if (!$this->canUseApi()) {
+            return false;
+        }
+        $content = $this->getAssetUid($request);
+        if (!$this->contentAccessChecker->exists($content)) {
+            return new \WP_Error('smartling_asset_not_found', 'Asset not found', ['status' => 404]);
+        }
+
+        return $this->contentAccessChecker->canAccess($content);
     }
 
     /**

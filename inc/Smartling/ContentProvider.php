@@ -18,7 +18,10 @@ use Smartling\Submissions\SubmissionManager;
 use Smartling\Submissions\SubmissionSimple;
 
 class ContentProvider {
+    private const ACCESSIBLE_POSTS_BATCH_SIZE = 100;
+
     private bool $knownTypesAdded = false;
+
     public function __construct(
         private ContentAccessChecker $contentAccessChecker,
         private ContentHelper $contentHelper,
@@ -49,7 +52,6 @@ class ContentProvider {
     ): array {
         $this->addHandlersForRegisteredTypes();
         $arguments = [
-            'numberposts' => $limit,
             'orderby' => $orderBy,
             'order' => $sortBy,
         ];
@@ -66,7 +68,7 @@ class ContentProvider {
 
         return array_map(function (\WP_Post $post) {
             return $this->mapAssetDetails($post);
-        }, $this->getAccessiblePosts($arguments));
+        }, $this->getAccessiblePosts($arguments, $limit));
     }
 
     public function getContent(Content $assetUid): string
@@ -105,10 +107,10 @@ class ContentProvider {
         }
 
         $posts = $this->getAccessiblePosts([
-            'numberposts' => $limit,
+            'orderby' => 'date',
             'post_parent' => $assetUid->getId(),
             'post_type' => $assetUid->getType(),
-        ]);
+        ], $limit);
         $children = array_map(static function (\WP_Post $post) {
             return [
                 'assetUid' => $post->post_type . '-' . $post->ID,
@@ -137,14 +139,38 @@ class ContentProvider {
     }
 
     /**
+     * Keeps querying until the limit is filled, so that posts the user can't access don't shorten the list.
+     *
      * @return \WP_Post[]
      */
-    private function getAccessiblePosts(array $arguments): array
+    private function getAccessiblePosts(array $arguments, int $limit): array
     {
-        return array_values(array_filter(
-            $this->wordpressProxy->get_posts($arguments),
-            fn(\WP_Post $post) => $this->contentAccessChecker->canAccess(new Content($post->ID, $post->post_type)),
-        ));
+        // Posts with equal sort values could otherwise repeat or go missing between batches
+        if ($arguments['orderby'] !== 'relevance') {
+            $arguments['orderby'] .= ' ID';
+        }
+        $result = [];
+        $offset = 0;
+        $batchSize = $limit;
+        do {
+            $posts = $this->wordpressProxy->get_posts(array_merge($arguments, [
+                'numberposts' => $batchSize,
+                'offset' => $offset,
+            ]));
+            foreach ($posts as $post) {
+                if ($this->contentAccessChecker->canAccess(new Content($post->ID, $post->post_type))) {
+                    $result[$post->ID] = $post;
+                    if (count($result) === $limit) {
+                        break 2;
+                    }
+                }
+            }
+            $hasMore = $limit > 0 && count($posts) === $batchSize;
+            $offset += $batchSize;
+            $batchSize = max($limit, self::ACCESSIBLE_POSTS_BATCH_SIZE);
+        } while ($hasMore);
+
+        return array_values($result);
     }
 
     public function mapAssetDetails(\WP_Post $post): array

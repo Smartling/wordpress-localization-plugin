@@ -69,6 +69,39 @@ namespace Smartling\Tests\Smartling {
             $this->assertSame(['page-2', 'page-3'], array_column($assets, 'assetUid'));
         }
 
+        public function testGetAssetsFillsLimitPastInaccessiblePosts(): void
+        {
+            $wpProxy = $this->createMock(WordpressFunctionProxyHelper::class);
+            $wpProxy->expects($this->exactly(3))->method('get_posts')->willReturnCallback(
+                fn(array $arguments) => array_map(
+                    fn(int $id) => $this->post($id),
+                    array_slice(range(1, 200), $arguments['offset'], $arguments['numberposts']),
+                )
+            );
+
+            $assets = $this->getProvider($wpProxy, range(1, 150))->getAssets('page', null, 2);
+
+            $this->assertSame(['page-151', 'page-152'], array_column($assets, 'assetUid'));
+        }
+
+        public function testGetAssetsStopsWhenPostsRunOut(): void
+        {
+            $wpProxy = $this->createMock(WordpressFunctionProxyHelper::class);
+            $wpProxy->expects($this->exactly(2))->method('get_posts')->willReturnCallback(
+                fn(array $arguments) => array_slice([$this->post(1), $this->post(2), $this->post(3)], $arguments['offset'], $arguments['numberposts'])
+            );
+
+            $this->assertSame([], $this->getProvider($wpProxy, [1, 2, 3])->getAssets('page', null, 2));
+        }
+
+        public function testGetAssetsUsesOneQueryWhenEverythingIsAccessible(): void
+        {
+            $wpProxy = $this->createMock(WordpressFunctionProxyHelper::class);
+            $wpProxy->expects($this->once())->method('get_posts')->willReturn([$this->post(1), $this->post(2)]);
+
+            $this->assertCount(2, $this->getProvider($wpProxy)->getAssets('page', null, 2));
+        }
+
         /**
          * @dataProvider callableNameProvider
          */
@@ -114,7 +147,7 @@ namespace Smartling\Tests\Smartling {
             $wpProxy->method('get_posts')->willReturnCallback(function (array $arguments) {
                 $parent = $arguments['post_parent'];
 
-                return array_slice([$this->post($parent * 10 + 1), $this->post($parent * 10 + 2)], 0, $arguments['numberposts']);
+                return array_slice([$this->post($parent * 10 + 1), $this->post($parent * 10 + 2)], $arguments['offset'], $arguments['numberposts']);
             });
 
             $related = $this->getProvider($wpProxy, [11])->getRelatedAssets(new Content(1, 'page'), 2, false, 2);
