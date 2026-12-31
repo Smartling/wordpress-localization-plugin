@@ -351,6 +351,6 @@ HTML;
 <!-- /wp:image -->
 HTML;
         $this->assertNotEquals($attachmentSourceId, $attachmentTargetId);
-        $this->assertEquals($expectedContent, $this->getTargetPost($this->siteHelper, $submissions[1])->post_content);
+        $this->assertPostContentEquals($expectedContent, $this->getTargetPost($this->siteHelper, $submissions[1])->post_content);
     }
 }

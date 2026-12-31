@@ -212,6 +212,14 @@ abstract class SmartlingUnitTestCaseAbstract extends WP_UnitTestCase
         return $this->getSubmissionById($submission->getId());
     }
 
+    /**
+     * WordPress 7.2+ sorts attributes and rewrites void tags when saving post content, older versions don't.
+     */
+    protected function assertPostContentEquals(string $expected, string $actual): void
+    {
+        $this->assertEquals(wp_kses_post($expected), $actual);
+    }
+
     protected function editPost(array $edit = []): void
     {
         wp_update_post($edit);
