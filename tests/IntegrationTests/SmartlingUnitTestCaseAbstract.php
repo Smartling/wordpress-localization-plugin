@@ -208,8 +208,23 @@ abstract class SmartlingUnitTestCaseAbstract extends WP_UnitTestCase
         $this->addToUploadQueue($submission->getId());
         $this->executeUpload();
         $this->forceSubmissionDownload($submission);
+        $result = $this->getSubmissionById($submission->getId());
+        // A failed download is only logged: the submission stays in progress and the target keeps the source content
+        $this->assertNotEquals(
+            SubmissionEntity::SUBMISSION_STATUS_IN_PROGRESS,
+            $result?->getStatus(),
+            "Translation was not applied for fileUri=\"{$result?->getFileUri()}\", see plugin log",
+        );
 
-        return $this->getSubmissionById($submission->getId());
+        return $result;
+    }
+
+    /**
+     * WordPress 7.2+ sorts attributes and rewrites void tags when saving post content, older versions don't.
+     */
+    protected function assertPostContentEquals(string $expected, string $actual): void
+    {
+        $this->assertEquals(wp_kses_post($expected), $actual);
     }
 
     protected function editPost(array $edit = []): void

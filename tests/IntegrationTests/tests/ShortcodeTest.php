@@ -29,7 +29,7 @@ class ShortcodeTest extends SmartlingUnitTestCaseAbstract {
         $this->assertNotNull($submission);
 
         $this->getSiteHelper()->withBlog($targetBlogId, function () use ($imageSubmission, $submission) {
-            $this->assertEquals(sprintf(
+            $this->assertPostContentEquals(sprintf(
                 '[caption id="attachment_%1$d" align="alignright" width=184]<img class="size-medium wp-image-%1$d" title="[T~hé Gr~éát W~ávé]" src="%2$s" alt="[K~áñág~áwá]" width="184" height="300" /> T~hé G~réát ~Wáv~é[/caption]',
                 $imageSubmission->getSourceId(),
                 get_attachment_link($imageSubmission->getTargetId()),

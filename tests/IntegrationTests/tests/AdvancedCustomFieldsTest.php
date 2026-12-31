@@ -241,8 +241,8 @@ class AdvancedCustomFieldsTest extends SmartlingUnitTestCaseAbstract
         $submission = $translationHelper->prepareSubmission('post', $sourceBlogId, $postId, $targetBlogId);
         $submission = $submissionManager->storeEntity($submission);
         $this->uploadDownload($submission);
-        $this->assertStringEqualsFile(
-            DIR_TESTDATA . '/wp-690-expected.html',
+        $this->assertPostContentEquals(
+            file_get_contents(DIR_TESTDATA . '/wp-690-expected.html'),
             $this->getTargetPost($this->getSiteHelper(), $translationHelper->reloadSubmission($submission))->post_content
         );
     }
