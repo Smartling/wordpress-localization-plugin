@@ -31,6 +31,11 @@ pipeline {
         }
 
         stage('Run tests') {
+            // Builds share one Smartling project: running at once, they block each other's jobs and overwrite each other's files
+            options {
+                lock('wordpress-connector-smartling-project')
+            }
+
             agent {
                 label 'master'
             }
