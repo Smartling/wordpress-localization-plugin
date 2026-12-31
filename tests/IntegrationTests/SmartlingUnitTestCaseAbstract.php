@@ -207,14 +207,14 @@ abstract class SmartlingUnitTestCaseAbstract extends WP_UnitTestCase
     {
         $this->addToUploadQueue($submission->getId());
         $this->executeUpload();
-        $attempts = 3;
-        do {
-            $this->forceSubmissionDownload($submission);
-            $result = $this->getSubmissionById($submission->getId());
-            // A failed download is only logged: the submission stays in progress and the target keeps the source content
-            $isApplied = $result?->getStatus() !== SubmissionEntity::SUBMISSION_STATUS_IN_PROGRESS;
-        } while (!$isApplied && --$attempts > 0);
-        $this->assertTrue($isApplied, "Translation was not applied for fileUri=\"{$result?->getFileUri()}\", see plugin log");
+        $this->forceSubmissionDownload($submission);
+        $result = $this->getSubmissionById($submission->getId());
+        // A failed download is only logged: the submission stays in progress and the target keeps the source content
+        $this->assertNotEquals(
+            SubmissionEntity::SUBMISSION_STATUS_IN_PROGRESS,
+            $result?->getStatus(),
+            "Translation was not applied for fileUri=\"{$result?->getFileUri()}\", see plugin log",
+        );
 
         return $result;
     }
